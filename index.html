@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PoE2 패시브 스킬 트리</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230c0a14' stroke='%23d8bd84' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23d8bd84'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="tree" tabindex="0" aria-label="패시브 스킬 트리"></canvas>
+
+  <header id="class-panel" class="panel">
+    <button id="class-btn" class="class-btn" type="button" aria-haspopup="true" aria-expanded="false">
+      <span id="class-ko" class="class-ko"></span>
+      <span id="class-en" class="class-en"></span>
+      <span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <div id="class-menu" class="menu" hidden></div>
+    <div id="asc-row" class="asc-row" role="group" aria-label="전직 선택"></div>
+    <dl class="points">
+      <div><dt>패시브 포인트</dt><dd id="pt-main">0</dd></div>
+      <div><dt>전직 포인트</dt><dd id="pt-asc">0 / 8</dd></div>
+    </dl>
+    <div class="attrs" aria-label="능력치">
+      <span class="attr str">힘 <b id="at-str">0</b></span>
+      <span class="attr dex">민첩 <b id="at-dex">0</b></span>
+      <span class="attr int">지능 <b id="at-int">0</b></span>
+    </div>
+  </header>
+
+  <div id="searchbar">
+    <input id="search" type="search" placeholder="노드 이름·효과 검색" autocomplete="off" spellcheck="false" aria-label="노드 검색">
+    <span id="search-count" aria-live="polite"></span>
+  </div>
+
+  <nav id="toolbar" aria-label="도구">
+    <button id="btn-lang" type="button" hidden>English</button>
+    <button id="btn-summary" type="button" aria-pressed="false">효과 요약</button>
+    <button id="btn-share" type="button">빌드 코드</button>
+    <button id="btn-reset" type="button">초기화</button>
+  </nav>
+
+  <aside id="summary" class="panel" hidden aria-label="효과 요약">
+    <div class="summary-head">
+      <h2>효과 요약</h2>
+      <button id="summary-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div id="summary-body" class="summary-body"></div>
+  </aside>
+
+  <div id="zoombar" role="group" aria-label="확대/축소">
+    <button id="zoom-out" type="button" aria-label="축소">−</button>
+    <button id="zoom-fit" type="button">전체 보기</button>
+    <button id="zoom-in" type="button" aria-label="확대">+</button>
+  </div>
+  <p id="hint">드래그 이동 · 휠 확대/축소 · 클릭 할당/해제 · 우클릭 선택 변경</p>
+
+  <div id="tooltip" role="tooltip" hidden></div>
+  <div id="choice" class="panel" hidden></div>
+  <div id="modal-backdrop" hidden>
+    <div id="modal" class="panel" role="dialog" aria-modal="true"></div>
+  </div>
+  <div id="loading">스킬 트리를 불러오는 중…</div>
+
+  <script src="data/sprites.js"></script>
+  <script src="data/tree-data.js"></script>
+  <script src="data/ko.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
