@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
 
   const STORAGE_KEY = 'poe2-skilltree-build';
+  const PANEL_KEY = 'poe2-skilltree-panel';
   const ASC_POINT_CAP = 8;      // 시련 4단계 × 2점
   // 트리에서 시작 위치가 가까운 순서(힘 → 민첩 → 지능 → 힘/지능)
   const CLASS_ORDER = ['Warrior', 'Mercenary', 'Duelist', 'Ranger', 'Huntress', 'Monk', 'Shadow', 'Sorceress', 'Witch', 'Druid'];
@@ -25,6 +26,7 @@
 
   let hoverNode = null;
   let hoverPos = { x: 0, y: 0 };
+  let pinned = null;            // 터치로 골라 둔 노드. 설명 카드가 화면 아래에 고정된다.
   let summaryOpen = false;
   let searchCursor = -1;
 
@@ -102,6 +104,17 @@
     btn.setAttribute('aria-expanded', String(show));
   }
 
+  /** 직업 패널을 한 줄로 접거나 편다. 좁은 화면에서 트리를 가리지 않게 하려는 것. */
+  function setPanelCollapsed(collapsed, save) {
+    const btn = $('panel-toggle');
+    toggleClassMenu(false);
+    $('class-panel').classList.toggle('collapsed', collapsed);
+    btn.textContent = collapsed ? '펼치기' : '접기';
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    if (!save) return;
+    try { localStorage.setItem(PANEL_KEY, collapsed ? '1' : '0'); } catch (err) { /* 저장 못 해도 이번 화면에는 적용된다 */ }
+  }
+
   function requestClass(cls) {
     if (!cls || cls === model.cls) return;
     const apply = () => {
@@ -144,6 +157,7 @@
     const ascEl = $('pt-asc');
     ascEl.textContent = pts.asc + ' / ' + ASC_POINT_CAP;
     ascEl.classList.toggle('over', pts.asc > ASC_POINT_CAP);
+    $('mini-points').innerHTML = `패시브 <b>${pts.main}</b> · 전직 <b${pts.asc > ASC_POINT_CAP ? ' class="over"' : ''}>${pts.asc}/${ASC_POINT_CAP}</b>`;
 
     const attrs = model.getAttributes();
     for (const key of ATTR_KEYS) $('at-' + key).textContent = attrs[key];
@@ -199,7 +213,7 @@
     }).join('');
   }
 
-  function tooltipHtml(n, add, remove) {
+  function tooltipHtml(n, add, remove, touch) {
     const e = n.eff;
     const kindClass = n.ascId ? 'tt-asc' : 'tt-' + n.kind;
     const flags = { unofficial: false };
@@ -240,26 +254,34 @@
 
     if (flags.unofficial) body += '<div class="tt-note">※ 비공식 번역 포함 (공식 한글 표기와 다를 수 있음)</div>';
 
+    let actions = '';
     if (n.kind !== 'ascStart') {
+      const how = touch ? '한 번 더 누르면' : '클릭:';
       if (model.alloc.has(n.id)) {
         const extra = remove && remove.length > 1 ? ` · 이어진 노드 ${remove.length - 1}개도 함께 해제` : '';
-        const change = e.isAttr || e.variants ? '<br>우클릭: 선택 변경' : '';
-        body += `<div class="tt-hint remove">클릭: 해제${extra}${change}</div>`;
+        const canChange = e.isAttr || e.variants;
+        const change = canChange && !touch ? '<br>우클릭: 선택 변경' : '';
+        body += `<div class="tt-hint remove">${how} 해제${extra}${change}</div>`;
+        if (canChange) actions += '<button type="button" data-act="choice">선택 변경</button>';
+        actions += '<button type="button" class="danger" data-act="toggle">해제</button>';
       } else if (add) {
         const cost = add.reduce((sum, m) => sum + model.cost(m), 0);
         const via = add.length > 1 ? ` · 경로 ${add.length}개 노드` : '';
-        body += `<div class="tt-hint add">클릭: 할당${via} (${cost ? cost + '포인트' : '무료'})</div>`;
+        body += `<div class="tt-hint add">${how} 할당${via} (${cost ? cost + '포인트' : '무료'})</div>`;
+        actions += '<button type="button" class="primary" data-act="toggle">할당</button>';
       }
     }
+    // 터치에는 마우스 올리기·우클릭이 없으므로 카드에 버튼을 둔다.
+    const footer = touch ? `<div class="tt-actions"><button type="button" data-act="close">닫기</button>${actions}</div>` : '';
 
     // 한국어로 볼 때는 영문 원래 이름도 작게 함께 보여 준다(공략·검색에서 찾기 쉽도록).
     const original = name.original ? `<span class="tt-orig">${esc(plainText(name.original))}</span>` : '';
     return `<div class="${kindClass}"><div class="tt-head"><span class="tt-name">${esc(plainText(name.text))}</span>${original}</div>` +
-      `<div class="tt-body">${body}</div></div>`;
+      `<div class="tt-body">${body}</div>${footer}</div>`;
   }
 
   function placeTooltip() {
-    if (tooltip.hidden) return;
+    if (tooltip.hidden || pinned) return;
     const pad = 12, gap = 20;
     const w = tooltip.offsetWidth, h = tooltip.offsetHeight;
     let x = hoverPos.x + gap, y = hoverPos.y + gap;
@@ -268,29 +290,66 @@
     tooltip.style.transform = `translate(${Math.max(pad, x)}px, ${Math.max(pad, y)}px)`;
   }
 
+  /** 노드 n의 설명과 할당/해제 미리보기를 띄운다. n이 없으면 숨긴다. */
+  function showNode(n, touch) {
+    hoverNode = n;
+    let add = null, remove = null;
+    if (n) {
+      if (model.alloc.has(n.id)) remove = model.removalSet(n);
+      else add = model.pathTo(n);
+    }
+    renderer.setHover(n, add, remove);
+    if (n) { tooltip.innerHTML = tooltipHtml(n, add, remove, touch); tooltip.hidden = false; }
+    else tooltip.hidden = true;
+  }
+
   function refreshHover(force) {
+    if (pinned) {
+      // 터치로 고정해 둔 카드가 있는데 마우스를 쓰기 시작한 경우: 마우스 방식으로 되돌린다.
+      pinned = null;
+      tooltip.classList.remove('pinned');
+      force = true;
+    }
     const n = renderer.nodeAt(hoverPos.x, hoverPos.y);
     if (n !== hoverNode || force) {
-      hoverNode = n;
-      let add = null, remove = null;
-      if (n) {
-        if (model.alloc.has(n.id)) remove = model.removalSet(n);
-        else add = model.pathTo(n);
-      }
-      renderer.setHover(n, add, remove);
+      showNode(n, false);
       canvas.classList.toggle('pointing', !!n && n.kind !== 'ascStart');
-      if (n) { tooltip.innerHTML = tooltipHtml(n, add, remove); tooltip.hidden = false; }
-      else tooltip.hidden = true;
     }
     placeTooltip();
   }
 
   function clearHover() {
+    pinned = null;
     hoverNode = null;
     tooltip.hidden = true;
+    tooltip.classList.remove('pinned');
     canvas.classList.remove('pointing');
     renderer.setHover(null);
   }
+
+  /** 터치: 노드를 골라 설명 카드를 화면 아래에 고정한다. */
+  function pin(n) {
+    pinned = n;
+    tooltip.classList.add('pinned');
+    tooltip.style.transform = '';
+    showNode(n, true);
+    // 고른 노드가 카드에 가려지면 카드 위로 보이도록 화면을 올린다.
+    const p = renderer.worldToScreen(n.x, n.y);
+    const limit = tooltip.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 56;
+    if (p.y > limit) {
+      const v = renderer.view;
+      renderer.flyTo(v.x, v.y + (p.y - limit) / v.zoom, v.zoom);
+    }
+  }
+
+  tooltip.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    const n = pinned;
+    if (!btn || !n) return;
+    if (btn.dataset.act === 'toggle') activate(n);
+    else if (btn.dataset.act === 'choice') openChoice(n);
+    clearHover();
+  });
 
   // ───────────────────────── 선택 팝업 (능력치 / 선택형 노드) ─────────────────────────
 
@@ -451,7 +510,13 @@
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
+  // 터치에서는 손을 뗀 자리에 브라우저가 click을 한 번 더 보낸다. 탭으로 방금 띄운 선택 팝업이나
+  // 설명 카드의 버튼이 그 click에 눌려 버리지 않도록 막는다. (입력은 모두 pointer 이벤트로 처리한다.)
+  canvas.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+
   canvas.addEventListener('pointerdown', (e) => {
+    // 위에서 click을 막으면 포커스도 옮겨지지 않으므로, 검색창의 키보드가 내려가도록 직접 옮긴다.
+    if (e.pointerType !== 'mouse') canvas.focus({ preventScroll: true });
     closeChoice();
     toggleClassMenu(false);
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 이미 끝난 포인터면 캡처 없이 진행 */ }
@@ -462,7 +527,7 @@
       const [a, b] = [...pointers.values()];
       pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
       drag = null;
-      clearHover();
+      if (!pinned) clearHover();
     }
   });
 
@@ -485,7 +550,7 @@
     const dx = p.x - prev.x, dy = p.y - prev.y;
     drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.moved > 5) {
-      if (!canvas.classList.contains('dragging')) { canvas.classList.add('dragging'); clearHover(); }
+      if (!canvas.classList.contains('dragging')) { canvas.classList.add('dragging'); if (!pinned) clearHover(); }
       renderer.panBy(dx, dy);
     }
   });
@@ -498,27 +563,40 @@
     if (drag && drag.id === e.pointerId) drag = null;
     canvas.classList.remove('dragging');
     if (!p) return;
-    hoverPos = p;
-    if (wasClick) clickAt(p);
-    else if (e.pointerType === 'mouse') refreshHover(true);
+    const mouse = e.pointerType === 'mouse';
+    if (mouse) hoverPos = p;
+    if (wasClick) { if (mouse) clickAt(p); else tapAt(p); }
+    else if (mouse) refreshHover(true);
   }
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
-  canvas.addEventListener('pointerleave', () => { if (!pointers.size) clearHover(); });
+  // 터치는 손을 떼는 순간에도 pointerleave가 오므로, 마우스가 캔버스를 벗어날 때만 지운다.
+  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pointers.size) clearHover(); });
+
+  /** 노드를 찍거나(이미 찍었으면) 해제한다. 선택 팝업을 열었으면 true. */
+  function activate(n) {
+    if (model.alloc.has(n.id)) { model.deallocate(n); return false; }
+    const path = model.pathTo(n);
+    if (!path) return false;
+    model.allocatePath(path);
+    // 게임처럼, 능력치 노드와 선택형 노드는 찍자마자 무엇을 고를지 묻는다.
+    if (n.eff.isAttr || n.eff.variants) { openChoice(n); return true; }
+    return false;
+  }
 
   function clickAt(p) {
     const n = renderer.nodeAt(p.x, p.y);
     if (!n || n.kind === 'ascStart') { refreshHover(true); return; }
-    if (model.alloc.has(n.id)) {
-      model.deallocate(n);
-    } else {
-      const path = model.pathTo(n);
-      if (!path) return;
-      model.allocatePath(path);
-      // 게임처럼, 능력치 노드와 선택형 노드는 찍자마자 무엇을 고를지 묻는다.
-      if (n.eff.isAttr || n.eff.variants) { openChoice(n); return; }
-    }
+    if (activate(n)) return;
     refreshHover(true);
+  }
+
+  /** 터치에는 마우스 올리기가 없으므로, 첫 탭은 설명을 보여 주고 같은 노드를 한 번 더 누르면 찍는다. */
+  function tapAt(p) {
+    const n = renderer.nodeAt(p.x, p.y);
+    if (n && n !== pinned) { pin(n); return; }
+    if (n && n.kind !== 'ascStart') activate(n);
+    clearHover();
   }
 
   canvas.addEventListener('contextmenu', (e) => {
@@ -538,12 +616,13 @@
   }, { passive: false });
 
   renderer.onViewChange = () => {
-    if (!tooltip.hidden && !drag) refreshHover(false);
+    if (!tooltip.hidden && !pinned && !drag) refreshHover(false);
   };
 
   // ───────────────────────── 기타 입력 ─────────────────────────
 
   $('class-btn').addEventListener('click', () => toggleClassMenu());
+  $('panel-toggle').addEventListener('click', () => setPanelCollapsed(!$('class-panel').classList.contains('collapsed'), true));
   $('asc-row').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-asc]');
     if (!btn) return;
@@ -619,7 +698,11 @@
 
   async function init() {
     buildClassMenu();
-    model.onChange(() => { updateHud(); persist(); });
+    let panelSaved = null;
+    try { panelSaved = localStorage.getItem(PANEL_KEY); } catch (err) { panelSaved = null; }
+    setPanelCollapsed(panelSaved === '1', false);
+    // 트리가 바뀌면(직업 변경·초기화·불러오기 등) 고정해 둔 카드 내용이 낡으므로 닫는다.
+    model.onChange(() => { if (pinned) clearHover(); updateHud(); persist(); });
     restore();
     applyLanguage();
     renderer.resize();

@@ -67,17 +67,23 @@ button { cursor: pointer; }
   padding: 10px 12px 12px;
 }
 
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, var(--bronze), transparent) 1;
+}
 .class-btn {
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-areas: "ko caret" "en caret";
   align-items: center;
-  width: 100%;
   padding: 4px 6px 8px;
   background: none;
   border: 0;
-  border-bottom: 1px solid transparent;
-  border-image: linear-gradient(90deg, var(--bronze), transparent) 1;
   text-align: left;
 }
 .class-ko { grid-area: ko; font: 600 21px/1.2 var(--serif); color: var(--gold-bright); letter-spacing: 0.02em; }
@@ -85,6 +91,43 @@ button { cursor: pointer; }
 .class-btn .caret { grid-area: caret; color: var(--bronze); font-size: 14px; transition: transform 0.15s; }
 .class-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
 .class-btn:hover .class-ko { color: #fff3d4; }
+
+.panel-toggle {
+  flex: none;
+  height: 28px;
+  margin-top: 3px;
+  padding: 0 9px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.panel-toggle:hover { border-color: var(--bronze); color: var(--gold-bright); }
+.mini-points { display: none; }
+
+/* 접은 상태: 직업 이름과 포인트만 한 줄로 */
+#class-panel.collapsed { width: auto; max-width: calc(100vw - 28px); padding: 6px 8px; }
+#class-panel.collapsed #panel-body { display: none; }
+#class-panel.collapsed .panel-head { align-items: center; border-bottom: 0; }
+#class-panel.collapsed .class-btn { flex: 0 1 auto; grid-template-areas: "ko caret"; column-gap: 6px; padding: 2px 4px; }
+#class-panel.collapsed .class-ko { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#class-panel.collapsed .class-en { display: none; }
+#class-panel.collapsed .panel-toggle { margin-top: 0; }
+#class-panel.collapsed .mini-points {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mini-points b { font: 600 14px var(--serif); color: var(--gold-bright); }
+.mini-points b.over { color: var(--danger); }
+#class-panel.collapsed .menu { top: calc(100% + 5px); }
 
 .menu {
   position: absolute;
@@ -170,6 +213,7 @@ button { cursor: pointer; }
   font-size: 15px;
 }
 #search::placeholder { color: var(--muted); font-family: var(--sans); font-size: 13px; }
+#search:placeholder-shown { text-overflow: ellipsis; }
 #search:focus { border-color: var(--bronze); outline: none; }
 #search-count {
   position: absolute;
@@ -305,6 +349,42 @@ button { cursor: pointer; }
 .tt-hint.remove { color: #f09a85; }
 .tt-body:empty { display: none; }
 
+/* 터치: 고른 노드의 설명을 화면 아래에 고정해 두고, 버튼으로 할당/해제한다 */
+#tooltip.pinned {
+  left: 14px;
+  right: 14px;
+  top: auto;
+  bottom: 14px;
+  margin: 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 420px;
+  background: #08070a;          /* 아래에 깔린 검색창·버튼 글자가 비치지 않게 */
+  pointer-events: auto;
+}
+#tooltip.pinned > div { display: flex; flex-direction: column; max-height: min(56vh, 460px); }
+#tooltip.pinned .tt-head { flex: none; }
+#tooltip.pinned .tt-body { overflow-y: auto; overscroll-behavior: contain; }
+.tt-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid rgba(125, 102, 66, 0.4);
+}
+.tt-actions button {
+  height: 40px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--edge);
+  color: var(--text);
+  white-space: nowrap;
+}
+.tt-actions button.primary, .tt-actions button.danger { flex: 1 1 auto; font-weight: 600; }
+.tt-actions button.primary { background: linear-gradient(#e3c98f, #b9965a); border-color: var(--gold); color: #1a140a; }
+.tt-actions button.danger { border-color: #8a4334; color: #f09a85; }
+.tt-actions button:only-child { flex: 1 1 auto; }
+
 /* ───────── 능력치/선택형 노드 선택 팝업 ───────── */
 
 #choice {
@@ -411,8 +491,13 @@ button { cursor: pointer; }
 }
 @media (max-width: 560px) {
   #class-panel { width: calc(100vw - 28px); }
+  .panel-toggle { height: 32px; padding: 0 11px; }
   #toolbar { top: auto; bottom: 14px; left: 14px; right: auto; }
   #toolbar button { padding: 0 10px; }
+  /* 확대/축소 버튼은 검색창 옆으로 올려, 아래 도구 버튼과 겹치지 않게 한다 */
+  #searchbar { right: 96px; }
+  #search { padding-right: 58px; }
+  #zoombar { bottom: 58px; }
   #zoombar #zoom-fit { display: none; }
   .menu { width: calc(100vw - 28px); }
 }

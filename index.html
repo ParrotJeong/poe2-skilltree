@@ -11,21 +11,27 @@
   <canvas id="tree" tabindex="0" aria-label="패시브 스킬 트리"></canvas>
 
   <header id="class-panel" class="panel">
-    <button id="class-btn" class="class-btn" type="button" aria-haspopup="true" aria-expanded="false">
-      <span id="class-ko" class="class-ko"></span>
-      <span id="class-en" class="class-en"></span>
-      <span class="caret" aria-hidden="true">▾</span>
-    </button>
+    <div class="panel-head">
+      <button id="class-btn" class="class-btn" type="button" aria-haspopup="true" aria-expanded="false">
+        <span id="class-ko" class="class-ko"></span>
+        <span id="class-en" class="class-en"></span>
+        <span class="caret" aria-hidden="true">▾</span>
+      </button>
+      <span id="mini-points" class="mini-points"></span>
+      <button id="panel-toggle" class="panel-toggle" type="button" aria-expanded="true" aria-controls="panel-body">접기</button>
+    </div>
     <div id="class-menu" class="menu" hidden></div>
-    <div id="asc-row" class="asc-row" role="group" aria-label="전직 선택"></div>
-    <dl class="points">
-      <div><dt>패시브 포인트</dt><dd id="pt-main">0</dd></div>
-      <div><dt>전직 포인트</dt><dd id="pt-asc">0 / 8</dd></div>
-    </dl>
-    <div class="attrs" aria-label="능력치">
-      <span class="attr str">힘 <b id="at-str">0</b></span>
-      <span class="attr dex">민첩 <b id="at-dex">0</b></span>
-      <span class="attr int">지능 <b id="at-int">0</b></span>
+    <div id="panel-body">
+      <div id="asc-row" class="asc-row" role="group" aria-label="전직 선택"></div>
+      <dl class="points">
+        <div><dt>패시브 포인트</dt><dd id="pt-main">0</dd></div>
+        <div><dt>전직 포인트</dt><dd id="pt-asc">0 / 8</dd></div>
+      </dl>
+      <div class="attrs" aria-label="능력치">
+        <span class="attr str">힘 <b id="at-str">0</b></span>
+        <span class="attr dex">민첩 <b id="at-dex">0</b></span>
+        <span class="attr int">지능 <b id="at-int">0</b></span>
+      </div>
     </div>
   </header>
 
